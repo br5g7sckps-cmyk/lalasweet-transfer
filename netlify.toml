@@ -1,0 +1,9 @@
+[build]
+  command = "node build.mjs"
+  publish = "dist"
+[functions]
+  directory = "netlify/functions"
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/requests/:splat"
+  status = 200

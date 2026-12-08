@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import handler,{clean} from './netlify/functions/requests.mjs';
+const q={id:'test',basis:'test',createdAt:'2026-12-08T00:00:00Z',status:'요청 확정',trucks:[{no:1,dir:'이천 → 곤지암',total:1,items:[{code:'123',name:'테스트',key:'a',date:'2026-12-01',expiry:'',box:12,plt:1,pack:12,rank:1,raw:'never send'}]}],raw:'never send'};
+assert(!('raw' in clean(q)));assert(!('raw' in clean(q).trucks[0].items[0]));assert.throws(()=>clean({...q,trucks:[{...q.trucks[0],total:17}]}));
+const ip='192.0.2.1';process.env.APPROVED_EGRESS_IPS=ip;process.env.SUPABASE_URL='https://example.invalid';process.env.SUPABASE_SERVICE_ROLE_KEY='fake-test';
+let captured;globalThis.fetch=async (u,o)=>{captured=JSON.parse(o.body);return Response.json(captured.action==='list'?[]:{ok:true})};
+const req=(path,method='GET',body)=>new Request('https://example.invalid/api/'+path,{method,headers:{'X-Center':'g','Origin':'https://example.invalid','Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
+assert.equal((await handler(req('requests'),{ip:'192.0.2.2'})).status,403);
+assert.equal((await handler(req('session'),{ip})).status,200);
+assert.deepEqual(await (await handler(req('requests'),{ip})).json(),[]);
+assert.equal((await handler(req('requests','POST',q),{ip})).status,200);assert.equal(captured.action,'create');assert(!('raw' in captured.payload));
+assert.equal((await handler(req('requests/status','POST',{id:'test',status:'작업 확인'}),{ip})).status,200);assert.equal(captured.action,'status');
+assert.equal((await handler(req('requests/status','POST',{id:'test',status:'bad'}),{ip})).status,400);
+console.log('PASS: mock API / validation / allowlist / payload minimization');
